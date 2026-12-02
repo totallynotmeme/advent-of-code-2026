@@ -8,4 +8,5 @@ Don't take this repository seriously, it's not here because of "why", but becaus
 ...and of course i'll use a ton of imports.
 
 ## Technical details for these solutions
-Assuming the input is taken from stdin, one line per `input()`. `EOFError` indicates end of input.
+Assuming the input is taken from stdin, one line per `input()`.
+`EOFError` indicates end of input if there are multiple lines.
