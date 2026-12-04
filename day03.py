@@ -12,7 +12,7 @@ if is_interactive:
     input_message = ": "
     output_format = "Amount of squares: {}"
     print("""
-Advent of Code, day 2
+Advent of Code, day 3
 
 Analyze your map of all the trees in the area.
 How many squares does the map contain?
