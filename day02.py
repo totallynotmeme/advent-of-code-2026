@@ -56,3 +56,19 @@ for i in program:
     visible = visible[steps:] + visible[:steps]
 
 print(output_format.format(current_pos))
+
+"""
+[TESTS_START]
+obbvb
+16
+
+roygbv
+11
+
+vbgyor
+30
+
+vvvvvv
+35
+[TESTS_END]
+"""
