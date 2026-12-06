@@ -8,7 +8,7 @@
 # all test cases are taken from adventofcode.com
 
 
-import subprocess
+from time import perf_counter as time
 import sys
 import os
 
@@ -19,14 +19,14 @@ if len(sys.argv) > 1:
     files = [i for i in files if i in sys.argv]
 
 
-def run_script(script_name, text_input):
-    process = subprocess.run(
-        ["python", script_name],
-        input = text_input,
-        capture_output = True,
-        text = True,
-    )
-    return process.stdout.removesuffix("\n")
+def run_script(script_code, _, test_input):
+    output_blob = []
+    script_globals = {
+        "_test_case_input": test_input.copy(),
+        "_test_case_output_blob": output_blob,
+    }
+    exec(script_code, script_globals) # only doing this for my own code
+    return "\n".join(output_blob)
 
 
 tests_arr = [] # (func, (*args), {**kwargs}, expected)
@@ -43,6 +43,20 @@ Make sure [TESTS_START] and [TESTS_END] flags are in place")
         tests_arr.append(f"\n{fname} (no tests defined)")
         continue
 
+    # injecting our own functions and pre-compiling the code
+    code = """
+def input(*a):
+    if len(_test_case_input) == 0:
+        raise EOFError()
+    return _test_case_input.pop(0)
+
+def print(*a, **kwa):
+    _test_case_output_blob.append(" ".join(a))
+"""
+    code += raw_data
+    code = code.replace("sys.stdin.isatty()", "False")
+    code = compile(code, "_test_script.py", "exec")
+
     # some nice formatting
     tests_arr.append(f"{separator}{fname} ")
     separator = "\n"
@@ -51,16 +65,26 @@ Make sure [TESTS_START] and [TESTS_END] flags are in place")
     raw_data = raw_data.strip().split("\n\n")
     for test_case in raw_data:
         test_input, test_expected = test_case.rsplit("\n", 1)
-        tests_arr.append((run_script, (fname, test_input), {}, test_expected))
+        test_input = test_input.split("\n")
+        tests_arr.append((run_script, (code, fname, test_input), test_expected))
 
 
 write = lambda *a: print(*a, sep="", end="", flush=True)
+
+
+def format_time(s):
+    s *= 1000
+    if s > 1:
+        return f"{s:.2f}ms"
+    # else: less than 1ms
+    return f"~{s*1000:.2f}ns"
 
 
 def run():
     count_passed = 0
     count_total = 0
     wrong_cases = []
+    time_taken = {}
     for key, cases in tests.items():
         print(f"===== {key} =====")
         for case_ind, test_case in enumerate(cases):
@@ -68,7 +92,7 @@ def run():
                 # separator
                 write("\x1b[0m" + test_case)
                 continue
-            func, args, kwargs, expected = test_case
+            func, args, expected = test_case
             count_total += 1
             expected_error = False
             if isinstance(expected, type):
@@ -76,11 +100,15 @@ def run():
                     expected_error = True
 
             try:
-                actual = func(*args, **kwargs)
+                start_t = time()
+                actual = func(*args)
+                end_t = time()
                 actual_error = False
             except Exception as e:
+                end_t = time()
                 actual = e
                 actual_error = True
+            time_taken[(key, case_ind)] = end_t - start_t
 
             if expected_error == actual_error:
                 if expected_error:
@@ -106,15 +134,26 @@ def run():
 
     print()
     for name, ind, actual in wrong_cases:
-        func, args, kwargs, expected = tests[name][ind]
+        func, args, expected = tests[name][ind]
+        case_time = format_time(time_taken[(name, ind)])
         print()
-        print(f"{name} -> {func.__name__}{args}{kwargs}")
+        print(f"{name} -> {func.__name__}{args[1:]}")
         print(f"expected: {expected}")
         print(f"     got: {actual}")
+        print(f"      in: {case_time}")
 
     print(f"{count_passed}/{count_total} passed")
     if not wrong_cases:
         print("all tests passed!")
+
+    slowest = "None (how.)"
+    slowest_t = -1
+    for (name, ind), t in time_taken.items():
+        if t > slowest_t:
+            func, args, expected = tests[name][ind]
+            slowest = f"{name} -> {func.__name__}{args[1:]}"
+            slowest_t = t
+    print(f"slowest: {slowest} ({format_time(slowest_t)})")
 
 
 run()
