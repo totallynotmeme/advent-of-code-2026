@@ -15,8 +15,16 @@ import os
 files = [i for i in os.listdir() if i.startswith("day") and i.endswith(".py")]
 files.sort()
 
-if len(sys.argv) > 1:
-    files = [i for i in files if i in sys.argv]
+args = sys.argv[1:]
+is_blacklist = "-n" in args
+if is_blacklist:
+    args.remove("-n")
+
+if args:
+    if is_blacklist:
+        files = [i for i in files if i not in args]
+    else:
+        files = [i for i in files if i in args]
 
 
 def run_script(script_code, _, test_input):
